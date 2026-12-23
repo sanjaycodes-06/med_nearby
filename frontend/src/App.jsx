@@ -1,13 +1,27 @@
 import { useEffect, useRef, useState } from "react";
 
 const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL || "/api";
+  (import.meta.env.VITE_API_BASE_URL || "/api").replace(/\/+$/, "");
 
 async function getJson(path) {
-  const response = await fetch(`${API_BASE_URL}${path}`);
-  const data = await response.json();
+  const unavailableMessage = "Medicine search is temporarily unavailable. Please try again later.";
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    headers: { Accept: "application/json" },
+  }).catch(() => {
+    throw new Error(unavailableMessage);
+  });
+  const contentType = response.headers.get("content-type")?.split(";")[0].trim();
+  if (contentType !== "application/json" && !contentType?.endsWith("+json")) {
+    throw new Error(unavailableMessage);
+  }
+  const data = await response.json().catch(() => {
+    throw new Error(unavailableMessage);
+  });
   if (!response.ok) {
-    throw new Error(data.detail || data.medicine || "The request failed.");
+    throw new Error(data?.detail || data?.medicine || data?.radius_km || data?.medicine_id || unavailableMessage);
+  }
+  if (!Array.isArray(data)) {
+    throw new Error(unavailableMessage);
   }
   return data;
 }
@@ -319,7 +333,7 @@ export default function App() {
 
           <div className="trust-note">
             <span aria-hidden="true">✦</span>
-            Stock is reported by local pharmacies. Call to confirm before visiting.
+            This demo shows sample pharmacy stock for San Francisco. Confirm availability directly with a pharmacy.
           </div>
         </section>
 
